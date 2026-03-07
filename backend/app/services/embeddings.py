@@ -51,3 +51,18 @@ def get_embedding(text: str) -> List[float]:
         return gemini_embedding(text)
     # default stub
     return pseudo_embedding(text)
+
+
+def get_embeddings_batch(texts: List[str], batch_size: int = 50) -> List[List[float]]:
+    """Batch embed for efficient indexing of large docs (e.g. 100k+ chunks)."""
+    provider = settings.embeddings_provider.lower()
+    out: List[List[float]] = []
+    for i in range(0, len(texts), batch_size):
+        batch = texts[i : i + batch_size]
+        if provider == "gemini":
+            for t in batch:
+                out.append(gemini_embedding(t))
+        else:
+            for t in batch:
+                out.append(pseudo_embedding(t))
+    return out

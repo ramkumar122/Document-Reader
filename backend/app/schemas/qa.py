@@ -13,6 +13,7 @@ class Citation(BaseModel):
     chunk_id: int
     score: float
     snippet: str
+    page_range: Optional[str] = None  # e.g. "3" or "3-5" for citations
 
 
 class QAResponse(BaseModel):

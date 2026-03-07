@@ -1,14 +1,38 @@
 services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rag_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rag_password}
+      POSTGRES_DB: ${POSTGRES_DB:-rag_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag_user -d rag_db || exit 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - app
+
   backend:
     build: ./backend
     env_file: .env
+    environment:
+      POSTGRES_HOST: db
     ports:
       - "8000:8000"
     volumes:
       - ./storage:/app/storage
       - ./backend:/app
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    networks:
+      - app
 
   frontend:
     build: ./frontend
@@ -20,17 +44,26 @@ services:
       - /app/node_modules
     depends_on:
       - backend
+    networks:
+      - app
 
-  db:
-    image: postgres:15-alpine
+  migrate:
+    build: ./backend
+    env_file: .env
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
-    ports:
-      - "5432:5432"
-    volumes:
-      - db_data:/var/lib/postgresql/data
+      POSTGRES_HOST: db
+    command: python -m scripts.migrate_pgvector
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - app
+    profiles:
+      - tools
+
+networks:
+  app:
+    name: documentreader_net
 
 volumes:
   db_data:

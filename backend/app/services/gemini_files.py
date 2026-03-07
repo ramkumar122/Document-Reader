@@ -69,23 +69,28 @@ def _direct_text_answer(model_name: str, question: str, text: str) -> str:
 
 
 def ask_with_file(document_id: int, document_path: str, question: str, content_type: Optional[str] = None) -> str:
+    from .text_extraction import extract_text_from_file
+    
     genai = _ensure_client()
     model_name = _normalize_model_name(settings.gemini_model)
 
-    # Fast path for text files: avoid File API processing delays
-    ct = content_type or mimetypes.guess_type(document_path)[0] or "application/octet-stream"
-    if ct.startswith("text/") or document_path.lower().endswith(".txt"):
-        # Read up to ~200k chars to stay well within context limits
+    # Try to extract text for supported document types
+    file_ext = document_path.lower().split('.')[-1]
+    supported_text_types = ["txt", "pdf", "doc", "docx", "xlsx", "xls"]
+    
+    if file_ext in supported_text_types:
         try:
-            size = os.path.getsize(document_path)
-        except OSError:
-            size = None
-        max_bytes = 200_000
-        with open(document_path, "r", encoding="utf-8", errors="ignore") as fh:
-            text = fh.read(max_bytes)
-        return _direct_text_answer(model_name, question, text)
+            text, _ = extract_text_from_file(document_path, content_type)
+            # Limit text size to stay within context limits
+            max_chars = 200_000
+            if len(text) > max_chars:
+                text = text[:max_chars] + "\n[Text truncated due to length]"
+            return _direct_text_answer(model_name, question, text)
+        except Exception:
+            # Fall back to File API if text extraction fails
+            pass
 
-    # Use File API for non-text (e.g., PDF, images)
+    # Use File API for unsupported types or when text extraction fails
     f = get_or_upload_file(document_id, document_path, content_type)
     model = genai.GenerativeModel(model_name)
     instructions = (

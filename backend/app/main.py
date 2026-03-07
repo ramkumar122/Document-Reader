@@ -28,6 +28,10 @@ def create_app() -> FastAPI:
 
     @app.on_event("startup")
     def on_startup():
+        from sqlalchemy import text
+        with engine.connect() as conn:
+            conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+            conn.commit()
         Base.metadata.create_all(bind=engine)
 
     return app
