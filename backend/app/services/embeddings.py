@@ -23,7 +23,9 @@ def _ensure_gemini_embeddings_client():
         except Exception as e:  # pragma: no cover
             raise RuntimeError(f"google-generativeai not available: {e}")
         if not settings.google_api_key:
-            raise RuntimeError("GOOGLE_API_KEY is not set for Gemini embeddings")
+            raise RuntimeError(
+                "GOOGLE_API_KEY is not set for Gemini embeddings",
+            )
         genai.configure(api_key=settings.google_api_key)
         _genai_embeddings_client = genai
     return _genai_embeddings_client
@@ -53,12 +55,15 @@ def get_embedding(text: str) -> List[float]:
     return pseudo_embedding(text)
 
 
-def get_embeddings_batch(texts: List[str], batch_size: int = 50) -> List[List[float]]:
+def get_embeddings_batch(
+    texts: List[str],
+    batch_size: int = 50,
+) -> List[List[float]]:
     """Batch embed for efficient indexing of large docs (e.g. 100k+ chunks)."""
     provider = settings.embeddings_provider.lower()
     out: List[List[float]] = []
     for i in range(0, len(texts), batch_size):
-        batch = texts[i : i + batch_size]
+        batch = texts[i:i + batch_size]
         if provider == "gemini":
             for t in batch:
                 out.append(gemini_embedding(t))

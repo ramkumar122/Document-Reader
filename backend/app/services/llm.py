@@ -12,7 +12,9 @@ def stub_generate_answer(question: str, contexts: List[str]) -> str:
         parts.append("Context snippets:")
         for i, c in enumerate(contexts, 1):
             parts.append(f"[{i}] {c[:200]}{'...' if len(c) > 200 else ''}")
-    parts.append("\nAnswer (stub): Based on the provided context, here's a synthesized response. Replace with real LLM provider.")
+    parts.append(
+        "\nAnswer (stub): Based on context. Replace with real LLM provider.",
+    )
     return "\n".join(parts)
 
 
@@ -40,14 +42,14 @@ def gemini_generate_answer(question: str, contexts: List[str]) -> str:
     genai = _ensure_gemini_client()
     model = _normalize_model_name(settings.gemini_model)
     system = (
-        "You are a helpful assistant answering questions strictly using the provided document context. "
-        "Cite evidence with brief snippets and avoid fabrications. If unsure, say you don't know."
+        "Answer strictly using the provided document context. "
+        "Cite evidence; avoid fabrications. If unsure, say you don't know."
     )
+    ctx_blk = "\n\n".join([f"[{i+1}] {c}" for i, c in enumerate(contexts)])
     prompt = (
-        f"System: {system}\n\n"
-        f"Context:\n" + "\n\n".join([f"[{i+1}] {c}" for i, c in enumerate(contexts)]) + "\n\n"
+        f"System: {system}\n\nContext:\n{ctx_blk}\n\n"
         f"Question: {question}\n"
-        f"Instructions: Provide a concise answer and list referenced snippet indices in parentheses."
+        "Instructions: Concise answer; list snippet indices in parentheses."
     )
     resp = genai.GenerativeModel(model).generate_content(prompt)
     return resp.text or "(No response)"
@@ -61,4 +63,7 @@ def generate_answer(question: str, contexts: List[str]) -> str:
 
 
 def format_citations(raw: list[tuple[int, int, float, str]]) -> List[Citation]:
-    return [Citation(document_id=d, chunk_id=c, score=s, snippet=txt[:200]) for d, c, s, txt in raw]
+    return [
+        Citation(document_id=d, chunk_id=c, score=s, snippet=txt[:200])
+        for d, c, s, txt in raw
+    ]

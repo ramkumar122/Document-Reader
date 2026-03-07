@@ -10,7 +10,7 @@ def extract_text_from_file(path: str, content_type: str | None = None) -> Tuple[
     Returns (text, page_range). Supports text, PDF, DOC, DOCX, and Excel files.
     """
     file_ext = path.lower().split('.')[-1]
-    
+
     # Text files
     if content_type and content_type.startswith("text/") or file_ext == "txt":
         with open(path, "r", encoding="utf-8", errors="ignore") as f:
@@ -25,13 +25,13 @@ def extract_text_from_file(path: str, content_type: str | None = None) -> Tuple[
             text += page.get_text()
         doc.close()
         return text, f"1-{page_count}" if text else None
-    
+
     # Word documents
     elif file_ext in ["docx", "doc"]:
         doc = DocxDocument(path)
         text = "\n".join([paragraph.text for paragraph in doc.paragraphs])
         return text, None
-    
+
     # Excel files
     elif file_ext in ["xlsx", "xls"]:
         wb = load_workbook(path, data_only=True)
@@ -40,7 +40,9 @@ def extract_text_from_file(path: str, content_type: str | None = None) -> Tuple[
             sheet = wb[sheet_name]
             text += f"\n--- Sheet: {sheet_name} ---\n"
             for row in sheet.iter_rows(values_only=True):
-                row_text = "\t".join([str(cell) if cell is not None else "" for cell in row])
+                row_text = "\t".join(
+                    [str(cell) if cell is not None else "" for cell in row],
+                )
                 if row_text.strip():
                     text += row_text + "\n"
         return text, None
@@ -48,10 +50,13 @@ def extract_text_from_file(path: str, content_type: str | None = None) -> Tuple[
     raise ValueError(f"Unsupported file type: {file_ext}")
 
 
-def extract_text_by_page(path: str, content_type: str | None = None) -> Tuple[List[Tuple[int, str]], int | None]:
+def extract_text_by_page(
+    path: str,
+    content_type: str | None = None,
+) -> Tuple[List[Tuple[int, str]], int | None]:
     """
     Returns ([(page_num, text), ...], total_pages).
-    For PDF: one entry per page. For others: single entry (1, full_text), total_pages None.
+    PDF: one per page. Others: (1, full_text), total_pages None.
     """
     file_ext = path.lower().split(".")[-1]
 

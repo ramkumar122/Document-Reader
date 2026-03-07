@@ -3,11 +3,9 @@ from sqlalchemy.orm import Session
 
 from ...db.session import get_db
 from ...schemas.qa import QARequest, QAResponse, Citation, AskDirectRequest
-from ...services.chunking import simple_chunk
 from ...services.embeddings import get_embedding
 from ...services.vectorstore import vector_store
 from ...services.vectorstore_pg import query_similar
-from ...services.text_extraction import extract_text_from_file
 from ...services.llm import generate_answer, format_citations
 from ...services.gemini_files import ask_with_file
 from ...models import Document
@@ -17,14 +15,21 @@ router = APIRouter()
 
 
 @router.post("/index/{document_id}")
-def index_document(document_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
-    """Trigger (re-)indexing in background. Uses pgvector for persistence and scale."""
+def index_document(
+    document_id: int,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    """Trigger (re-)indexing in background. Uses pgvector for persistence."""
     from ...services.indexing import run_indexing
     doc = db.query(Document).filter(Document.id == document_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
     background_tasks.add_task(run_indexing, document_id)
-    return {"status": "indexing", "message": "Indexing started in background. Poll GET /api/v1/documents/{id} for index_status."}
+    return {
+        "status": "indexing",
+        "message": "Indexing started. Poll GET /api/v1/documents/{id} for status.",
+    }
 
 
 @router.post("/ask", response_model=QAResponse)
@@ -45,10 +50,13 @@ def reset_index():
 
 
 @router.post("/ask_direct/{document_id}", response_model=QAResponse)
-def ask_direct(document_id: int, payload: AskDirectRequest, db: Session = Depends(get_db)):
+def ask_direct(
+    document_id: int,
+    payload: AskDirectRequest,
+    db: Session = Depends(get_db),
+):
     """
-    Ask about a document: uses RAG (pgvector) when document is indexed (scales to 100k+ pages),
-    otherwise falls back to direct Gemini/file for small or not-yet-indexed docs.
+    Ask about a document: RAG (pgvector) when indexed, else direct Gemini/file.
     """
     doc = db.query(Document).filter(Document.id == document_id).first()
     if not doc:
@@ -60,16 +68,16 @@ def ask_direct(document_id: int, payload: AskDirectRequest, db: Session = Depend
             if results:
                 contexts = [c.text for c, _ in results]
                 answer = generate_answer(payload.question, contexts)
-                citations = [
-                    Citation(
+                def mk_citation(c, score):
+                    snip = c.text[:200] + "..." if len(c.text) > 200 else c.text
+                    return Citation(
                         document_id=c.document_id,
                         chunk_id=c.id,
                         score=score,
-                        snippet=(c.text[:200] + "..." if len(c.text) > 200 else c.text),
+                        snippet=snip,
                         page_range=c.page_range,
                     )
-                    for c, score in results
-                ]
+                citations = [mk_citation(c, score) for c, score in results]
                 return QAResponse(answer=answer, citations=citations)
         answer = ask_with_file(
             document_id=document_id,

@@ -27,16 +27,32 @@ class InMemoryVectorStore:
         self._store: list[StoredChunk] = []
         self._counter = 1
 
-    def add(self, document_id: int, chunks: list[tuple[str, list[float]]]) -> list[int]:
+    def add(
+        self,
+        document_id: int,
+        chunks: list[tuple[str, list[float]]],
+    ) -> list[int]:
         ids = []
         for text, emb in chunks:
             cid = self._counter
             self._counter += 1
-            self._store.append(StoredChunk(chunk_id=cid, document_id=document_id, text=text, embedding=emb))
+            self._store.append(
+                StoredChunk(
+                    chunk_id=cid,
+                    document_id=document_id,
+                    text=text,
+                    embedding=emb,
+                ),
+            )
             ids.append(cid)
         return ids
 
-    def query(self, query_emb: list[float], top_k: int = 4, document_filter: list[int] | None = None) -> List[Tuple[StoredChunk, float]]:
+    def query(
+        self,
+        query_emb: list[float],
+        top_k: int = 4,
+        document_filter: list[int] | None = None,
+    ) -> List[Tuple[StoredChunk, float]]:
         scored: list[tuple[StoredChunk, float]] = []
         for item in self._store:
             if document_filter and item.document_id not in document_filter:

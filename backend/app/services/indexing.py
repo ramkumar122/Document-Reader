@@ -1,10 +1,8 @@
 """
-Background indexing: extract text (page-aware), chunk, embed in batches, store in pgvector.
-Designed to scale to 100k+ pages (batch embed, batch insert, status updates).
+Background indexing: extract (page-aware), chunk, embed in batches, pgvector.
+Scale to 100k+ pages (batch embed, batch insert, status updates).
 """
 from __future__ import annotations
-
-from sqlalchemy.orm import Session
 
 from ..db.session import SessionLocal
 from ..models import Document
@@ -19,8 +17,8 @@ BATCH_INSERT_SIZE = 100
 
 def run_indexing(document_id: int) -> None:
     """
-    Synchronous indexing: extract -> chunk -> embed in batches -> persist.
-    Updates Document.index_status and page_count. Call from BackgroundTasks or worker.
+    Sync indexing: extract -> chunk -> embed in batches -> persist.
+    Updates Document.index_status and page_count. Call from BackgroundTasks.
     """
     db = SessionLocal()
     try:
@@ -53,10 +51,13 @@ def run_indexing(document_id: int) -> None:
             # Build (text, page_range, embedding) and insert in batches
             data = [
                 (text, page_range, emb)
-                for (text, page_range), emb in zip(chunk_tuples, all_embeddings)
+                for (text, page_range), emb in zip(
+                    chunk_tuples,
+                    all_embeddings,
+                )
             ]
             for i in range(0, len(data), BATCH_INSERT_SIZE):
-                batch = data[i : i + BATCH_INSERT_SIZE]
+                batch = data[i:i + BATCH_INSERT_SIZE]
                 add_chunks(document_id, batch, db=db)
 
             doc.index_status = "done"

@@ -9,7 +9,7 @@ from typing import List, Tuple
 from sqlalchemy import text, delete
 from sqlalchemy.orm import Session
 
-from ..models import Chunk, Document
+from ..models import Chunk
 from ..db.session import SessionLocal
 
 
@@ -73,8 +73,8 @@ def query_similar(
     db: Session | None = None,
 ) -> List[Tuple[Chunk, float]]:
     """
-    Cosine similarity search. Returns [(Chunk, score), ...] with score in [0, 1].
-    pgvector uses cosine_distance = 1 - cosine_sim, so we order by distance ASC.
+    Cosine similarity search. Returns [(Chunk, score), ...], score in [0, 1].
+    pgvector: cosine_distance = 1 - cosine_sim; we order by distance ASC.
     """
     import json
 
@@ -87,7 +87,7 @@ def query_similar(
         if document_ids:
             ids_str = ",".join(str(i) for i in document_ids)
             doc_filter = f"AND document_id IN ({ids_str})"
-        # cosine_distance in pgvector: 1 - (a . b / (|a||b|)). So 1 - distance = similarity.
+        # 1 - cosine_distance = similarity
         sql = text(f"""
             SELECT id, document_id, page_range, text,
                    1 - (embedding_vector <=> :vec::vector) AS score
@@ -96,8 +96,15 @@ def query_similar(
             ORDER BY embedding_vector <=> :vec::vector
             LIMIT :top_k
         """)
-        rows = db.execute(sql, {"vec": vec_str, "top_k": top_k}).fetchall()
-        chunks_by_id = {c.id: c for c in db.query(Chunk).filter(Chunk.id.in_([r[0] for r in rows])).all()}
+        rows = db.execute(
+            sql,
+            {"vec": vec_str, "top_k": top_k},
+        ).fetchall()
+        chunk_ids = [r[0] for r in rows]
+        chunks_by_id = {
+            c.id: c
+            for c in db.query(Chunk).filter(Chunk.id.in_(chunk_ids)).all()
+        }
         result = []
         for row in rows:
             cid, doc_id, page_range, text_val, score = row

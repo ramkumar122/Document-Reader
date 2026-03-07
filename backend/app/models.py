@@ -15,7 +15,10 @@ class User(Base):
     role = Column(String(50), default="user")
     created_at = Column(DateTime, default=datetime.utcnow)
 
-    documents = relationship("Document", back_populates="owner")
+    documents = relationship(
+        "Document",
+        back_populates="owner",
+    )
     messages = relationship("ChatMessage", back_populates="user")
 
 
@@ -27,7 +30,8 @@ class Document(Base):
     content_type = Column(String(128), nullable=False)
     path = Column(String(1024), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
-    index_status = Column(String(20), default="pending")  # pending, indexing, done, failed
+    # pending, indexing, done, failed
+    index_status = Column(String(20), default="pending")
     page_count = Column(Integer, nullable=True)
     index_error = Column(Text, nullable=True)  # last error if failed
 
@@ -42,7 +46,10 @@ class Chunk(Base):
     page_range = Column(String(50), nullable=True)
     text = Column(Text, nullable=False)
     embedding = Column(Text, nullable=True)  # JSON-encoded list for backward compat
-    embedding_vector = Column(Vector(VECTOR_DIM), nullable=True)  # pgvector for similarity search
+    embedding_vector = Column(
+        Vector(VECTOR_DIM),
+        nullable=True,
+    )  # pgvector similarity search
 
     document = relationship("Document", back_populates="chunks")
 

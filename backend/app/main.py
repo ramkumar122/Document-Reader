@@ -20,7 +20,11 @@ def create_app() -> FastAPI:
 
     app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
     app.include_router(documents.router, prefix="/api/v1/documents", tags=["documents"])
-    app.include_router(qa.router, prefix="/api/v1/qa", tags=["qa"])
+    app.include_router(
+        qa.router,
+        prefix="/api/v1/qa",
+        tags=["qa"],
+    )
 
     @app.get("/health")
     def health():

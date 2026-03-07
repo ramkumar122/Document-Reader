@@ -1,7 +1,11 @@
 from typing import List, Tuple
 
 
-def simple_chunk(text: str, max_tokens: int = 400, overlap: int = 40) -> List[str]:
+def simple_chunk(
+    text: str,
+    max_tokens: int = 400,
+    overlap: int = 40,
+) -> List[str]:
     words = text.split()
     chunks: List[str] = []
     start = 0
@@ -24,8 +28,8 @@ def page_aware_chunk(
     overlap: int = 50,
 ) -> List[Tuple[str, str]]:
     """
-    Returns [(chunk_text, page_range), ...]. Page range is e.g. "3", "3-5" for citations.
-    Keeps page boundaries when possible; splits long pages with overlap.
+    Returns [(chunk_text, page_range), ...]. Page range e.g. "3", "3-5".
+    Keeps page boundaries; splits long pages with overlap.
     """
     result: List[Tuple[str, str]] = []
     for page_num, text in pages:

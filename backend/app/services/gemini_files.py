@@ -1,5 +1,4 @@
 import mimetypes
-import os
 import time
 from typing import Optional
 
@@ -29,9 +28,17 @@ def _normalize_model_name(name: str) -> str:
     return f"models/{name}"
 
 
-def upload_and_wait(document_path: str, content_type: Optional[str] = None, cache_key: Optional[int] = None):
+def upload_and_wait(
+    document_path: str,
+    content_type: Optional[str] = None,
+    cache_key: Optional[int] = None,
+):
     genai = _ensure_client()
-    mime = content_type or mimetypes.guess_type(document_path)[0] or "application/octet-stream"
+    mime = (
+        content_type
+        or mimetypes.guess_type(document_path)[0]
+        or "application/octet-stream"
+    )
 
     file = genai.upload_file(path=document_path, mime_type=mime)
 
@@ -49,7 +56,11 @@ def upload_and_wait(document_path: str, content_type: Optional[str] = None, cach
     raise TimeoutError("Timed out waiting for Gemini to process file")
 
 
-def get_or_upload_file(document_id: int, document_path: str, content_type: Optional[str] = None):
+def get_or_upload_file(
+    document_id: int,
+    document_path: str,
+    content_type: Optional[str] = None,
+):
     f = _cache.get(document_id)
     if f is not None:
         return f
@@ -60,24 +71,29 @@ def _direct_text_answer(model_name: str, question: str, text: str) -> str:
     genai = _ensure_client()
     model = genai.GenerativeModel(model_name)
     instructions = (
-        "You are a helpful assistant. Answer the question using ONLY the provided document text."
-        " If the answer is not in the document, say you don't know."
+        "You are a helpful assistant. Answer using ONLY the provided text. "
+        "If the answer is not in the document, say you don't know."
     )
     prompt = f"{instructions}\n\nDocument:\n{text}\n\nQuestion: {question}"
     resp = model.generate_content(prompt)
     return resp.text or "(No response)"
 
 
-def ask_with_file(document_id: int, document_path: str, question: str, content_type: Optional[str] = None) -> str:
+def ask_with_file(
+    document_id: int,
+    document_path: str,
+    question: str,
+    content_type: Optional[str] = None,
+) -> str:
     from .text_extraction import extract_text_from_file
-    
+
     genai = _ensure_client()
     model_name = _normalize_model_name(settings.gemini_model)
 
     # Try to extract text for supported document types
     file_ext = document_path.lower().split('.')[-1]
     supported_text_types = ["txt", "pdf", "doc", "docx", "xlsx", "xls"]
-    
+
     if file_ext in supported_text_types:
         try:
             text, _ = extract_text_from_file(document_path, content_type)
@@ -94,8 +110,9 @@ def ask_with_file(document_id: int, document_path: str, question: str, content_t
     f = get_or_upload_file(document_id, document_path, content_type)
     model = genai.GenerativeModel(model_name)
     instructions = (
-        "You are a helpful assistant. Answer the question using ONLY the provided file. "
+        "You are a helpful assistant. Answer using ONLY the provided file. "
         "If the answer is not in the file, say you don't know."
     )
-    resp = model.generate_content([f, {"text": f"{instructions}\n\nQuestion: {question}"}])
+    prompt = f"{instructions}\n\nQuestion: {question}"
+    resp = model.generate_content([f, {"text": prompt}])
     return resp.text or "(No response)"
